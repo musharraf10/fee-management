@@ -1,19 +1,19 @@
-import jwt from 'jsonwebtoken';
-import env from '../config/env.js';
-import User from '../models/User.js';
-import { ApiError } from '../utils/ApiError.js';
-import { asyncHandler } from '../utils/asyncHandler.js';
-import { AUDIT_ACTIONS, AUDIT_MODULES } from '../utils/constants.js';
-import { createAuditLog, getClientIp } from '../services/auditLog.service.js';
-import { extractTokenFromRequest } from '../middleware/auth.middleware.js';
+import jwt from "jsonwebtoken";
+import env from "../config/env.js";
+import User from "../models/User.js";
+import { ApiError } from "../utils/ApiError.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { AUDIT_ACTIONS, AUDIT_MODULES } from "../utils/constants.js";
+import { createAuditLog, getClientIp } from "../services/auditLog.service.js";
+import { extractTokenFromRequest } from "../middleware/auth.middleware.js";
 
 function getCookieOptions() {
   return {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.nodeEnv === 'production',
+    sameSite: "none",
+    secure: env.nodeEnv === "production",
     maxAge: 8 * 60 * 60 * 1000,
-    path: '/',
+    path: "/",
   };
 }
 
@@ -24,7 +24,7 @@ function signToken(user) {
       role: user.role,
     },
     env.jwtSecret,
-    { expiresIn: env.jwtExpiresIn }
+    { expiresIn: env.jwtExpiresIn },
   );
 }
 
@@ -32,7 +32,9 @@ export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   const ipAddress = getClientIp(req);
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
+  const user = await User.findOne({ email: email.toLowerCase() }).select(
+    "+passwordHash",
+  );
 
   if (!user || !user.isActive) {
     await createAuditLog({
@@ -41,11 +43,11 @@ export const login = asyncHandler(async (req, res) => {
       userRole: user?.role || null,
       action: AUDIT_ACTIONS.LOGIN_FAILED,
       module: AUDIT_MODULES.AUTH,
-      description: `Failed login attempt for ${email}${user && !user.isActive ? ' (inactive account)' : ''}`,
+      description: `Failed login attempt for ${email}${user && !user.isActive ? " (inactive account)" : ""}`,
       ipAddress,
-      status: 'Failure',
+      status: "Failure",
     });
-    throw new ApiError(401, 'Invalid email or password.');
+    throw new ApiError(401, "Invalid email or password.");
   }
 
   const isMatch = await user.comparePassword(password);
@@ -57,9 +59,9 @@ export const login = asyncHandler(async (req, res) => {
       description: `Failed login attempt (invalid password) for ${user.email}`,
       recordId: user._id,
       ipAddress,
-      status: 'Failure',
+      status: "Failure",
     });
-    throw new ApiError(401, 'Invalid email or password.');
+    throw new ApiError(401, "Invalid email or password.");
   }
 
   user.lastLoginAt = new Date();
@@ -75,12 +77,12 @@ export const login = asyncHandler(async (req, res) => {
     description: `${user.name} (${user.role}) logged in`,
     recordId: user._id,
     ipAddress,
-    status: 'Success',
+    status: "Success",
   });
 
   res.json({
     success: true,
-    message: 'Login successful.',
+    message: "Login successful.",
     data: {
       user: user.toSafeJSON(),
     },
@@ -107,9 +109,9 @@ export const logout = asyncHandler(async (req, res) => {
 
   res.clearCookie(env.cookieName, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.nodeEnv === 'production',
-    path: '/',
+    sameSite: "none",
+    secure: env.nodeEnv === "production",
+    path: "/",
   });
 
   if (actor) {
@@ -120,13 +122,13 @@ export const logout = asyncHandler(async (req, res) => {
       description: `${actor.name} (${actor.role}) logged out`,
       recordId: actor._id,
       ipAddress,
-      status: 'Success',
+      status: "Success",
     });
   }
 
   res.json({
     success: true,
-    message: 'Logged out successfully.',
+    message: "Logged out successfully.",
   });
 });
 
@@ -153,7 +155,7 @@ export const createUser = asyncHandler(async (req, res) => {
   const { name, email, password, role } = req.body;
   const existing = await User.findOne({ email: email.toLowerCase() });
   if (existing) {
-    throw new ApiError(409, 'A user with this email already exists.');
+    throw new ApiError(409, "A user with this email already exists.");
   }
 
   const passwordHash = await User.hashPassword(password);
@@ -173,12 +175,12 @@ export const createUser = asyncHandler(async (req, res) => {
     recordId: created._id,
     newValues: { name: created.name, email: created.email, role: created.role },
     ipAddress: getClientIp(req),
-    status: 'Success',
+    status: "Success",
   });
 
   res.status(201).json({
     success: true,
-    message: 'User account created successfully.',
+    message: "User account created successfully.",
     data: {
       user: created.toSafeJSON(),
     },
@@ -190,12 +192,15 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   const { isActive } = req.body;
 
   if (req.user._id.toString() === id && !isActive) {
-    throw new ApiError(400, 'You cannot deactivate your own currently logged-in account.');
+    throw new ApiError(
+      400,
+      "You cannot deactivate your own currently logged-in account.",
+    );
   }
 
   const user = await User.findById(id);
   if (!user) {
-    throw new ApiError(404, 'User not found.');
+    throw new ApiError(404, "User not found.");
   }
 
   const prev = { isActive: user.isActive };
@@ -206,17 +211,17 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     user: req.user,
     action: AUDIT_ACTIONS.SETTINGS_UPDATE,
     module: AUDIT_MODULES.SETTINGS,
-    description: `${isActive ? 'Activated' : 'Deactivated'} user account ${user.email}`,
+    description: `${isActive ? "Activated" : "Deactivated"} user account ${user.email}`,
     recordId: user._id,
     previousValues: prev,
     newValues: { isActive: user.isActive },
     ipAddress: getClientIp(req),
-    status: 'Success',
+    status: "Success",
   });
 
   res.json({
     success: true,
-    message: `User account ${isActive ? 'activated' : 'deactivated'}.`,
+    message: `User account ${isActive ? "activated" : "deactivated"}.`,
     data: {
       user: user.toSafeJSON(),
     },
